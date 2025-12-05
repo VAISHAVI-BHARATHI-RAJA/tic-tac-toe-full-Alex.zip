@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tic Tac Toe — Two Players + AI, Rematch, Stats</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #0f1218;
+      --panel: #1a1f2b;
+      --accent: #6ee7ff;
+      --accent-2: #a0ff6e;
+      --text: #e9edf5;
+      --muted: #9aa3b2;
+      --danger: #ff6e80;
+      --win: #f6e05e;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(1200px 800px at 20% 10%, #121624, #0b0e14 60%, #07090d 100%);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+    }
+
+    .app {
+      width: 100%;
+      max-width: 800px;
+      padding: 24px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .title {
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      font-size: 22px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid #2a3242;
+      background: var(--panel);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.04s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    button:hover { border-color: #3b4661; }
+    button:active { transform: translateY(1px) scale(0.99); }
+    .primary { border-color: #3b4661; box-shadow: 0 0 0 1px #2b3347 inset; }
+    .danger  { border-color: #62333a; box-shadow: 0 0 0 1px #4a2a2f inset; color: #ffd7dd; }
+
+    .statusbar {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid #2a3242;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .label { color: var(--muted); font-size: 12px; }
+    .value { font-size: 18px; font-weight: 700; margin-top: 6px; }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid #2a3242;
+    }
+
+    .cell {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 40px;
+      border-radius: 12px;
+      cursor: pointer;
+      background: #131826;
+      border: 1px solid #2a3242;
+      color: var(--text);
+      transition: transform 0.06s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      user-select: none;
+    }
+    .cell:hover { border-color: #3b4661; background: #151a2a; }
+    .cell:active { transform: translateY(1px) scale(0.99); }
+    .cell.filled { cursor: default; opacity: 0.95; }
+
+    .cell.x { color: var(--accent); text-shadow: 0 0 10px rgba(110,231,255,0.35); }
+    .cell.o { color: var(--accent-2); text-shadow: 0 0 10px rgba(160,255,110,0.35); }
+
+    .cell.win {
+      border-color: #7a5f19;
+      background: #17130a;
+      box-shadow: 0 0 0 2px #7a5f19 inset, 0 0 12px rgba(246,224,94,0.35);
+      color: var(--win);
+      text-shadow: 0 0 14px rgba(246,224,94,0.6);
+    }
+
+    .footer {
+      margin-top: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .mode {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid #2a3242;
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .mode span { font-weight: 700; }
+    .mode .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 6px rgba(110,231,255,0.5);
+    }
+    .mode.ai .dot {
+      background: var(--accent-2);
+      box-shadow: 0 0 6px rgba(160,255,110,0.5);
+    }
+
+    .hint { color: var(--muted); font-size: 12px; }
+    .muted { color: var(--muted); }
+    .hidden { display: none; }
+    @media (max-width: 560px) {
+      .statusbar {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title">Tic Tac Toe</div>
+      <div class="controls">
+        <button id="btn-rematch" class="primary">Rematch</button>
+        <button id="btn-reset" class="danger">Reset (Clear Stats)</button>
+      </div>
+    </div>
+
+    <div class="statusbar">
+      <div class="card">
+        <div class="label">Turn</div>
+        <div id="turn" class="value">X</div>
+      </div>
+      <div class="card">
+        <div class="label">X Wins</div>
+        <div id="wins-x" class="value">0</div>
+      </div>
+      <div class="card">
+        <div class="label">O Wins</div>
+        <div id="wins-o" class="value">0</div>
+      </div>
+      <div class="card">
+        <div class="label">Draws</div>
+        <div id="draws" class="value">0</div>
+      </div>
+    </div>
+
+    <div id="board" class="board" aria-label="Tic Tac Toe board"></div>
+
+    <div class="footer">
+      <div class="mode" id="mode-indicator">
+        <div class="dot"></div>
+        <span id="mode-text">Two-Player</span>
+      </div>
+      <div class="controls">
+        <button id="btn-toggle-mode">Play vs AI</button>
+      </div>
+      <div class="hint">Tip: Rematch keeps stats. Reset clears both board and stats.</div>
+    </div>
+  </div>
+
+  <script>
+    // --- Game State ---
+    const boardEl = document.getElementById('board');
+    const turnEl  = document.getElementById('turn');
+    const winsXEl = document.getElementById('wins-x');
+    const winsOEl = document.getElementById('wins-o');
+    const drawsEl = document.getElementById('draws');
+    const btnRematch = document.getElementById('btn-rematch');
+    const btnReset   = document.getElementById('btn-reset');
+    const btnToggleMode = document.getElementById('btn-toggle-mode');
+    const modeIndicator = document.getElementById('mode-indicator');
+    const modeText = document.getElementById('mode-text');
+
+    // Board logic must be an array of 9 elements
+    let board = Array(9).fill(null); // values: 'X' | 'O' | null
+    let currentPlayer = 'X';
+    let gameOver = false;
+    let aiMode = false; // false: two-player, true: vs AI
+    let stats = { x: 0, o: 0, d: 0 };
+
+    // Winning combinations indices
+    const WIN_LINES = [
+      [0,1,2], [3,4,5], [6,7,8], // rows
+      [0,3,6], [1,4,7], [2,5,8], // columns
+      [0,4,8], [2,4,6]           // diagonals
+    ];
+
+    // --- UI Setup ---
+    function renderBoard() {
+      boardEl.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('button');
+        cell.className = 'cell';
+        cell.dataset.index = i;
+        const val = board[i];
+        if (val) {
+          cell.textContent = val;
+          cell.classList.add('filled', val.toLowerCase());
+        } else {
+          cell.textContent = '';
+        }
+        cell.addEventListener('click', onCellClick);
+        boardEl.appendChild(cell);
+      }
+      updateTurnLabel();
+      updateModeIndicator();
+    }
+
+    function updateTurnLabel() {
+      turnEl.textContent = gameOver ? '—' : currentPlayer;
+    }
+
+    function updateModeIndicator() {
+      modeText.textContent = aiMode ? 'Single-Player (vs AI)' : 'Two-Player';
+      modeIndicator.classList.toggle('ai', aiMode);
+      btnToggleMode.textContent = aiMode ? 'Play Two-Player' : 'Play vs AI';
+    }
+
+    function updateStatsUI() {
+      winsXEl.textContent = stats.x;
+      winsOEl.textContent = stats.o;
+      drawsEl.textContent = stats.d;
+    }
+
+    // --- Core Logic ---
+    function onCellClick(e) {
+      const idx = Number(e.currentTarget.dataset.index);
+      if (gameOver || board[idx]) return; // stop if finished or cell filled
+
+      // Player move
+      makeMove(idx, currentPlayer);
+
+      // After player's move, check end conditions
+      const result = checkWinOrDraw();
+      if (result.finished) {
+        endGame(result);
+        return;
+      }
+
+      // If AI mode and it is AI's turn, let AI play automatically
+      if (aiMode) {
+        aiMove();
+        const result2 = checkWinOrDraw();
+        if (result2.finished) endGame(result2);
+      }
+    }
+
+    function makeMove(idx, player) {
+      board[idx] = player;
+      const cell = boardEl.children[idx];
+      cell.textContent = player;
+      cell.classList.add('filled', player.toLowerCase());
+      // alternate turn
+      currentPlayer = player === 'X' ? 'O' : 'X';
+      updateTurnLabel();
+    }
+
+    function aiMove() {
+      if (gameOver) return;
+      // AI makes a random valid move
+      const emptyIndices = board
+        .map((v, i) => v ? null : i)
+        .filter(i => i !== null);
+      if (emptyIndices.length === 0) return; // safety
+      const choice = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+      makeMove(choice, currentPlayer); // currentPlayer will be 'O' if player is 'X', and vice versa based on flow
+    }
+
+    function checkWinOrDraw() {
+      // Returns { finished: boolean, winner: 'X'|'O'|null, line: number[]|null, draw: boolean }
+      for (const line of WIN_LINES) {
+        const [a,b,c] = line;
+        const v = board[a];
+        if (v && v === board[b] && v === board[c]) {
+          return { finished: true, winner: v, line, draw: false };
+        }
+      }
+      const isDraw = board.every(v => v !== null);
+      if (isDraw) return { finished: true, winner: null, line: null, draw: true };
+      return { finished: false, winner: null, line: null, draw: false };
+    }
+
+    function endGame(result) {
+      gameOver = true;
+
+      if (result.winner) {
+        // Highlight winning line
+        for (const i of result.line) {
+          boardEl.children[i].classList.add('win');
+        }
+        // Update stats
+        if (result.winner === 'X') stats.x++;
+        else stats.o++;
+      } else if (result.draw) {
+        stats.d++;
+      }
+      updateStatsUI();
+      updateTurnLabel();
+      // Disable further interaction
+      disableBoard();
+    }
+
+    function disableBoard() {
+      for (const cell of boardEl.children) {
+        cell.classList.add('filled');
+      }
+    }
+
+    // --- Controls ---
+    btnRematch.addEventListener('click', () => {
+      // Clear board only, keep stats
+      board = Array(9).fill(null);
+      currentPlayer = 'X';
+      gameOver = false;
+      renderBoard();
+    });
+
+    btnReset.addEventListener('click', () => {
+      // Clear board and stats
+      board = Array(9).fill(null);
+      currentPlayer = 'X';
+      gameOver = false;
+      stats = { x: 0, o: 0, d: 0 };
+      renderBoard();
+      updateStatsUI();
+    });
+
+    btnToggleMode.addEventListener('click', () => {
+      // Toggle mode; game should stop immediately if finished, so simply rematch board
+      aiMode = !aiMode;
+      // Fresh board but keep stats when switching modes
+      board = Array(9).fill(null);
+      currentPlayer = 'X';
+      gameOver = false;
+      renderBoard();
+    });
+
+    // --- Init ---
+    renderBoard();
+    updateStatsUI();
+  </script>
+</body>
+</html>
